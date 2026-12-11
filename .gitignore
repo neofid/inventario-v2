@@ -49,3 +49,11 @@ app.*.map.json
 /android/app/release
 .vercel
 .env*
+!.env.example
+
+# Node / Vite / React
+node_modules/
+dist/
+dist-ssr/
+*.local
+supabase/.temp/

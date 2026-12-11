@@ -1,16 +1,30 @@
-# inventario
+# Inventario v2
 
-A new Flutter project.
+Independent web & PWA application built with **React + TypeScript + Vite + Tailwind CSS**, backed by **Supabase** and deployed on **Vercel**.
 
-## Getting Started
+## Local Development
 
-This project is a starting point for a Flutter application.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Configure environment variables in `.env.local` (see `.env.example`):
+   ```env
+   VITE_APP_NAME=Inventario v2
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-anon-key
+   ```
+3. Start the dev server:
+   ```bash
+   npm run dev
+   ```
+4. Build for production:
+   ```bash
+   npm run build
+   ```
 
-A few resources to get you started if this is your first Flutter project:
+## Folder Structure
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- `src/` — New React application
+- `supabase/` — Database schema, migrations, and Edge Functions reference
+- `_legacy_flutter/` — Archived Flutter project for business-logic reference during migration
