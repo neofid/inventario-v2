@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Sistema de Inventario y pedidos Diservenca.">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Diservenca App">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Vista previa al compartir el enlace (WhatsApp, Facebook, etc.) -->
+  <meta property="og:title" content="Diservenca">
+  <meta property="og:description" content="Sistema de Inventario y pedidos Diservenca.">
+  <meta property="og:image" content="https://app.diservenca.com/icons/Icon-512.png">
+  <meta property="og:type" content="website">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png?v=2"/>
+
+  <title>Diservenca App</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    /* sin 'jalar para recargar' del navegador: la app lo hace por dentro (solo refresca los datos, no toda la página) */
+    html, body { height: 100%; margin: 0; background: var(--app-bg, #FFFFFF); overscroll-behavior-y: none; }
+    #app-loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      background: var(--app-bg, #FFFFFF); font-family: -apple-system, Arial, sans-serif;
+    }
+    #app-loading img { width: 84px; height: auto; } /* logo "D" con fondo transparente */
+    #app-loading .spinner {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 3px solid var(--app-ring, #FFD2A8); border-top-color: var(--app-accent, #F2600C);
+      animation: app-spin 0.8s linear infinite;
+    }
+    #app-loading .msg { color: var(--app-msg, #9A6B3F); font-size: 13px; }
+    @keyframes app-spin { to { transform: rotate(360deg); } }
+  </style>
+  <!-- El cursor nativo del campo oculto de Flutter no debe verse (en el iPhone se dibujaba un segundo cursor junto al de la app) -->
+  <style>
+    flt-text-editing-host input, flt-text-editing-host textarea, input.flt-text-editing, textarea.flt-text-editing { caret-color: transparent !important; }
+    /* el iPhone hace zoom a la página al tocar un campo con letra menor de 16 px y la deja desplazada, con franjas blancas y toques fuera de lugar */
+    flt-text-editing-host input, flt-text-editing-host textarea, input.flt-text-editing, textarea.flt-text-editing { font-size: 16px !important; }
+    html, body { overflow: hidden; }
+  </style>
+</head>
+<body>
+  <script>
+    // Color de acento elegido en Apariencia (Flutter lo guarda en localStorage): la pantalla de carga y la barra del teléfono lo siguen.
+    (function () {
+      try {
+        var v = parseInt(localStorage.getItem('flutter.accent_color'), 10);
+        if (!v || isNaN(v)) return;
+        var r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+        function mix(p, k) { return 'rgb(' + Math.round(r * (1 - k) + p * k) + ',' + Math.round(g * (1 - k) + p * k) + ',' + Math.round(b * (1 - k) + p * k) + ')'; }
+        var s = document.documentElement.style;
+        s.setProperty('--app-ring', mix(255, 0.7));
+        s.setProperty('--app-accent', 'rgb(' + r + ',' + g + ',' + b + ')');
+        s.setProperty('--app-msg', mix(0, 0.45));
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
+        m.content = 'rgb(' + r + ',' + g + ',' + b + ')';
+      } catch (e) {}
+    })();
+  </script>
+  <div id="app-loading">
+    <img src="logo-d.png" alt="Diservenca">
+    <div class="spinner"></div>
+    <div class="msg">Cargando...</div>
+  </div>
+  <!-- Inicio de sesión NATIVO (solo web): un formulario HTML normal con el teclado, el autocompletado y el llavero del propio teléfono/navegador.
+       Corre antes de que cargue Flutter (aparece al instante) y no depende del tamaño de ventana de Flutter: se acabaron la franja blanca y el
+       teclado que se cierra. Al entrar guarda la sesión y recarga; la app ya arranca con la sesión abierta. La APK de Android sigue con su pantalla. -->
+  <style>
+    #native-login { display: none; position: fixed; inset: 0; z-index: 2147483000; background: #fff; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #1f1b16; }
+    #native-login.on { display: block; }
+    #native-login .nl-wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 20px; box-sizing: border-box; }
+    #native-login .nl-box { width: 100%; max-width: 420px; text-align: center; }
+    #native-login .nl-logo { width: 260px; max-width: 80%; height: auto; }
+    #native-login .nl-sub { margin: 18px 0 28px; font-size: 14px; color: #6b625a; }
+    #native-login .nl-card { border: 1px solid #f0e6dd; border-radius: 20px; padding: 24px; text-align: left; background: #fff; }
+    #native-login .nl-field { position: relative; margin-bottom: 16px; }
+    #native-login .nl-field input { width: 100%; box-sizing: border-box; height: 54px; border: 1.5px solid transparent; border-radius: 12px; background: #fbf4ee;
+      padding: 0 46px 0 46px; font-size: 16px; /* 16px: el iPhone no amplía la pantalla al enfocar */ color: #1f1b16; outline: none; -webkit-appearance: none; appearance: none; }
+    #native-login .nl-field input:focus { border-color: #e96b10; background: #fff; }
+    #native-login .nl-field input::placeholder { color: #8a7f75; }
+    #native-login .nl-ico { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; fill: none; stroke: #6b625a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    #native-login .nl-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border: 0; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    #native-login .nl-eye svg { width: 22px; height: 22px; fill: none; stroke: #6b625a; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #native-login .nl-forgot { display: block; margin: -4px 0 0 auto; padding: 8px 4px; border: 0; background: none; color: #e96b10; font-size: 13px; cursor: pointer; }
+    #native-login .nl-msg { display: none; margin-top: 10px; padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.35; }
+    #native-login .nl-msg.err { display: block; background: #fde8e6; color: #8c1d18; }
+    #native-login .nl-msg.ok { display: block; background: #e6f4ea; color: #1b5e20; }
+    #native-login .nl-btn { width: 100%; height: 52px; margin-top: 22px; border: 0; border-radius: 12px; background: #e96b10; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+    #native-login .nl-btn:disabled { opacity: .7; cursor: default; }
+    #native-login .nl-btn .sp { display: inline-block; width: 20px; height: 20px; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: app-spin .8s linear infinite; vertical-align: middle; }
+  </style>
+  <div id="native-login" role="main">
+    <div class="nl-wrap"><div class="nl-box">
+      <img class="nl-logo" src="assets/assets/diservenca_logo.png" alt="Diservenca - Calidad y servicio">
+      <div class="nl-sub">Inicia sesión para continuar</div>
+      <form class="nl-card" id="nl-form" autocomplete="on" novalidate>
+        <div class="nl-field">
+          <svg class="nl-ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+          <input id="nl-user" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Correo o usuario" aria-label="Correo o usuario">
+        </div>
+        <div class="nl-field">
+          <svg class="nl-ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          <input id="nl-pass" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Contraseña" aria-label="Contraseña">
+          <button type="button" class="nl-eye" id="nl-eye" tabindex="-1" aria-label="Mostrar u ocultar la contraseña">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <button type="button" class="nl-forgot" id="nl-forgot">¿Olvidaste tu contraseña?</button>
+        <div class="nl-msg" id="nl-msg" role="alert"></div>
+        <button type="submit" class="nl-btn" id="nl-btn">Iniciar sesión</button>
+      </form>
+    </div></div>
+  </div>
+  <script>
+    (function () {
+      var BASE = 'https://buivmfbeycazvxwbiwuy.supabase.co';
+      var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1aXZtZmJleWNhenZ4d2Jpd3V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyNTAzODgsImV4cCI6MjEwNzgyNjM4OH0.-PNCXYHsvQ4onvdh0JjxSwvUklIsWKo-MK0O7edrKIE';
+      var KEY = 'sb-buivmfbeycazvxwbiwuy-auth-token';
+      var el = document.getElementById('native-login');
+      var form = document.getElementById('nl-form'), user = document.getElementById('nl-user'), pass = document.getElementById('nl-pass');
+      var btn = document.getElementById('nl-btn'), msg = document.getElementById('nl-msg'), busy = false;
+
+      function hasSession() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); return !!(s && s.access_token); } catch (e) { return false; } }
+      // pantallas que NO son el inicio de sesión: catálogo público, demo, registro y enlace de recuperar contraseña
+      function special() {
+        var p = location.pathname || '/', h = location.hash || '', q = location.search || '';
+        if (/^\/c\/[^\/]+\/?$/.test(p)) return true;
+        if (/^#\/(catalog|demo|register)/.test(h)) return true;
+        if (/(^|[?&])(type=recovery|code=|error=)/.test(q) || /access_token=|type=recovery/.test(h)) return true;
+        return false;
+      }
+      // "¿Olvidaste tu contraseña?" usa la pantalla de la app (el enlace del correo necesita su flujo seguro); se recuerda unos minutos
+      function forgotMode() { try { var t = parseInt(sessionStorage.getItem('dsv_forgot'), 10); return !!t && (Date.now() - t) < 10 * 60 * 1000; } catch (e) { return false; } }
+
+      function say(text, kind) { msg.className = 'nl-msg ' + (kind || ''); msg.textContent = text || ''; }
+      function translate(m) {
+        m = String(m || '').toLowerCase();
+        if (m.indexOf('invalid login credentials') >= 0 || m.indexOf('invalid_credentials') >= 0) return 'Correo, usuario o contraseña incorrectos.';
+        if (m.indexOf('email not confirmed') >= 0) return 'Confirma tu correo antes de iniciar sesión.';
+        if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0 || m.indexOf('over_request') >= 0) return 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
+        if (m.indexOf('network') >= 0 || m.indexOf('failed to fetch') >= 0 || m.indexOf('load failed') >= 0) return 'Sin conexión a internet. Verifica tu red e intenta de nuevo.';
+        return 'No se pudo iniciar sesión. Intenta de nuevo.';
+      }
+      function setBusy(b) {
+        busy = b; btn.disabled = b;
+        btn.innerHTML = b ? '<span class="sp"></span>' : 'Iniciar sesión';
+      }
+
+      function show() {
+        el.classList.add('on');
+        var l = document.getElementById('app-loading'); if (l) l.style.display = 'none';
+        // si hace un momento se guardó la sesión y la app no pudo abrirla, se avisa (en vez de quedar dando vueltas)
+        try {
+          var t = parseInt(sessionStorage.getItem('dsv_login_try'), 10);
+          if (t && (Date.now() - t) < 30000) { say('La sesión no se pudo abrir en este navegador. Intenta de nuevo; si sigue igual, avisa al administrador.', 'err'); sessionStorage.removeItem('dsv_login_try'); }
+        } catch (e) {}
+      }
+
+      // La app (Flutter) llama a esto cuando no hay sesión (cerrar sesión, sesión vencida): muestra este formulario. Devuelve false si no aplica.
+      window.dsvShowLogin = function () {
+        if (special() || forgotMode()) return false;
+        show(); return true;
+      };
+
+      // la app ya tiene sesión: se quita el formulario
+      window.dsvHideLogin = function () { el.classList.remove('on'); };
+
+      document.getElementById('nl-eye').addEventListener('pointerdown', function (e) { e.preventDefault(); }); // no le quita el foco al campo: el teclado se queda abierto
+      document.getElementById('nl-eye').addEventListener('click', function () {
+        var show = pass.type === 'password';
+        pass.type = show ? 'text' : 'password';
+        pass.focus({ preventScroll: true });
+      });
+      user.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); pass.focus(); } });
+      document.getElementById('nl-forgot').addEventListener('click', function () {
+        try { sessionStorage.setItem('dsv_forgot', String(Date.now())); } catch (e) {}
+        location.reload();
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (busy) return;
+        var u = user.value.trim(), p = pass.value;
+        if (!u) { say('Ingresa tu correo o usuario', 'err'); user.focus(); return; }
+        if (!p) { say('Ingresa tu contraseña', 'err'); pass.focus(); return; }
+        say('', ''); setBusy(true);
+        // sin @ = nombre de usuario (cuentas sin correo)
+        var email = u.indexOf('@') >= 0 ? u : u.toLowerCase() + '@usuario.diservenca.com';
+        fetch(BASE + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, password: p }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (!res.ok || !res.j.access_token) throw new Error(res.j.error_code || res.j.msg || res.j.error_description || res.j.message || 'error');
+            var s = res.j;
+            if (!s.expires_at) s.expires_at = Math.floor(Date.now() / 1000) + (s.expires_in || 3600);
+            localStorage.setItem(KEY, JSON.stringify(s)); // mismo formato que guarda la app
+            try { sessionStorage.setItem('dsv_login_try', String(Date.now())); sessionStorage.removeItem('dsv_forgot'); } catch (x) {}
+            location.reload();
+          })
+          .catch(function (err) { say(translate(err && err.message), 'err'); setBusy(false); });
+      });
+
+      // al abrir: sin sesión y en la pantalla de inicio → se muestra al instante
+      if (!hasSession() && !special() && !forgotMode()) show();
+      else { try { sessionStorage.removeItem('dsv_login_try'); } catch (e) {} }
+    })();
+  </script>
+  <!-- Abre la conexión con la base de datos y las fuentes mientras la app descarga (ahorra ~0,5 s en la primera consulta) -->
+  <link rel="preconnect" href="https://buivmfbeycazvxwbiwuy.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" href="main.dart.js" as="script">
+  <!-- el motor de dibujo baja a la vez que el programa de la app (antes uno esperaba al otro) -->
+  <link rel="preload" href="canvaskit/canvaskit.js" as="script">
+  <link rel="preload" href="canvaskit/canvaskit.wasm" as="fetch" type="application/wasm" crossorigin>
+  <!-- Pruebas de diagnóstico en el celular: la dirección ?x=1, ?x=2, ?x=3 o ?x=4 activa una variante del campo de texto oculto (sin ?x no cambia nada). -->
+  <script>
+    (function () {
+      var m = /[?&]x=(\d)/.exec(location.search); if (!m) return;
+      var x = m[1], sel = 'flt-text-editing-host input, flt-text-editing-host textarea, input.flt-text-editing, textarea.flt-text-editing', css = '';
+      if (x === '1' || x === '3') css += sel + '{pointer-events:none !important;}';
+      if (x === '2' || x === '3') css += sel + '{-webkit-user-select:none !important;user-select:none !important;-webkit-touch-callout:none !important;}';
+      if (x === '4') css += 'flutter-view,flt-glass-pane,flt-scene-host{-webkit-touch-callout:none !important;-webkit-user-select:none !important;user-select:none !important;}body{-webkit-touch-callout:none !important;}';
+      var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    })();
+  </script>
+  <!-- Monitor de congelamientos (diagnóstico): si la página se queda sin responder más de 1,5 s, o el portapapeles tarda, anota qué pasó justo antes
+       (toques, foco, selección, copiar/cortar/pegar, teclado). La app lo envía al registro de errores para poder verlo después. -->
+  <script>
+    (function () {
+      var T0 = Date.now(), ev = [], Q = window.__dsvDiagQueue = [], sent = 0;
+      function now() { return Date.now() - T0; }
+      var snapTimer = null, sincePrev = 0, snaps = 0;
+      function note(k, extra) {
+        ev.push([now(), k + (extra ? ':' + extra : '')]); if (ev.length > 45) ev.shift();
+        sincePrev++; clearTimeout(snapTimer);
+        snapTimer = setTimeout(function () { if (sincePrev >= 4 && snaps < 8) { snaps++; sincePrev = 0; report('pausa', 0); } }, 5000);
+      }
+      function tag() { var a = document.activeElement; return a ? a.tagName + (a.className ? '.' + String(a.className).slice(0, 18) : '') : '-'; }
+      function snap() { var v = window.visualViewport; var fv = document.querySelector('flutter-view'), fr = fv ? fv.getBoundingClientRect() : null, de = document.documentElement; return { fv: fr ? [fr.left, fr.top, fr.width, fr.height].map(Math.round).join(',') : null, dh: de.scrollHeight, dt: Math.round(de.scrollTop), sc: v ? Math.round(v.scale * 100) / 100 : null, ae: tag(), ih: window.innerHeight, ch: document.documentElement.clientHeight, vvh: v ? Math.round(v.height) : null, vvTop: v ? Math.round(v.offsetTop) : null, sy: Math.round(window.scrollY) }; }
+      // se envía directo desde la página al registro de errores (no depende de que la app esté respondiendo)
+      function sendNow(text) {
+        try {
+          var k = Object.keys(localStorage).filter(function (x) { return /^sb-.*-auth-token$/.test(x); })[0];
+          var tok = JSON.parse(localStorage.getItem(k)).access_token, uid = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
+          fetch('https://buivmfbeycazvxwbiwuy.supabase.co/rest/v1/client_errors', { method: 'POST', keepalive: true,
+            headers: { apikey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1aXZtZmJleWNhenZ4d2Jpd3V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyNTAzODgsImV4cCI6MjEwNzgyNjM4OH0.-PNCXYHsvQ4onvdh0JjxSwvUklIsWKo-MK0O7edrKIE', Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+            body: JSON.stringify({ user_id: uid, area: 'diag', message: text }) });
+          return true;
+        } catch (e) { return false; }
+      }
+      function report(kind, ms) {
+        if (sent >= 24) return; sent++;
+        var t = now(), recent = ev.filter(function (e) { return t - e[0] < 20000; }).map(function (e) { return (e[0] - t) + 'ms ' + e[1]; });
+        var txt = ''; try { txt = JSON.stringify({ kind: kind, ms: ms, at: t, x: (/[?&]x=(\d)/.exec(location.search) || [])[1] || '', state: snap(), ev: recent }); } catch (e) { return; }
+        if (!sendNow(txt)) Q.push(txt);
+      }
+      var downs = {}, stuckTimer = null;
+      ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'touchcancel', 'focusin', 'focusout', 'copy', 'cut', 'paste', 'keydown', 'beforeinput', 'compositionstart', 'compositionend', 'contextmenu', 'gesturestart', 'gestureend', 'dragstart', 'select', 'selectstart'].forEach(function (t) {
+        document.addEventListener(t, function (e) {
+          var x = '';
+          if ((t === 'focusin' || t === 'focusout') && e.target) x = e.target.tagName;
+          else if (t.indexOf('pointer') === 0) x = e.pointerType + '#' + e.pointerId + '>' + (e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '?');
+          else if (t === 'selectstart') x = e.target && e.target.tagName;
+          note(t, x);
+          if (t === 'pointerdown') downs[e.pointerId] = Date.now();
+          if (t === 'pointerup' || t === 'pointercancel') { delete downs[e.pointerId]; if (t === 'pointercancel') report('pointercancel', 0); }
+          if (t === 'contextmenu' || t === 'gesturestart') report(t, 0);
+          if (t === 'pointerdown') { clearTimeout(stuckTimer); stuckTimer = setTimeout(function () { var k = Object.keys(downs); if (k.length) report('puntero_pegado', Date.now() - downs[k[0]]); }, 3500); }
+        }, { capture: true, passive: true });
+      });
+      var scrollNoted = 0;
+      window.addEventListener('scroll', function () { if (Date.now() - scrollNoted > 500) { scrollNoted = Date.now(); note('win-scroll', Math.round(window.scrollY)); } }, { passive: true });
+      document.addEventListener('selectionchange', function () { note('sel'); });
+      window.__dsvNote = note; window.__dsvReport = report;
+      var inputSeen = false, anySeen = false;
+      document.addEventListener('focusin', function (e) { if (anySeen) return; anySeen = true; report('primer_foco_' + (e.target && e.target.tagName), 0); }, true);
+      document.addEventListener('focusin', function (e) {
+        var t = e.target; if (inputSeen || !t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA')) return; inputSeen = true;
+        try {
+          var r = t.getBoundingClientRect(), cs = getComputedStyle(t), p = t.parentElement;
+          note('input-info', t.tagName + ' rect=' + [r.left, r.top, r.width, r.height].map(Math.round).join(',') + ' pe=' + cs.pointerEvents + ' us=' + (cs.webkitUserSelect || cs.userSelect) + ' op=' + cs.opacity + ' fs=' + cs.fontSize + ' z=' + cs.zIndex + ' par=' + (p ? p.tagName + '/' + getComputedStyle(p).pointerEvents : '-'));
+          report('campo', 0);
+        } catch (err) {}
+      }, true);
+      window.addEventListener('error', function (e) { note('js-error', String(e.message || e).slice(0, 80)); report('error_js', 0); });
+      window.addEventListener('unhandledrejection', function (e) { note('js-rejection', String(e.reason && e.reason.message || e.reason).slice(0, 80)); report('rechazo_js', 0); });
+      window.addEventListener('blur', function () { note('win-blur'); });
+      window.addEventListener('focus', function () { note('win-focus'); });
+      var v = window.visualViewport;
+      function zoomCheck() { if (v && v.scale > 1.02) { note('zoom', Math.round(v.scale * 100)); report('zoom', Math.round(v.scale * 100)); } }
+      if (v) { v.addEventListener('resize', function () { note('vv-resize', Math.round(v.height)); zoomCheck(); }); v.addEventListener('scroll', function () { note('vv-scroll', Math.round(v.offsetTop)); zoomCheck(); }); }
+      // congelamiento: el temporizador debería sonar cada 100 ms; si tarda mucho más, la página estuvo sin responder
+      var last = Date.now();
+      setInterval(function () { var n = Date.now(), gap = n - last; last = n; if (gap > 1500 && !document.hidden) report('congelada', gap); }, 100);
+      // portapapeles lento
+      try {
+        var cb = navigator.clipboard;
+        ['writeText', 'readText', 'write', 'read'].forEach(function (m) {
+          if (!cb || typeof cb[m] !== 'function') return;
+          var orig = cb[m].bind(cb);
+          cb[m] = function () {
+            var t0 = Date.now(); note('clip-' + m + '-inicio');
+            var p = orig.apply(null, arguments);
+            var done = function (ok) { var d = Date.now() - t0; note('clip-' + m + (ok ? '-ok' : '-fallo'), d + 'ms'); if (d > 700) report('portapapeles_' + m + (ok ? '' : '_fallo'), d); };
+            if (p && p.then) p.then(function (r) { done(true); return r; }, function (e) { done(false); throw e; });
+            return p;
+          };
+        });
+      } catch (e) {}
+      var ec = document.execCommand && document.execCommand.bind(document);
+      if (ec) document.execCommand = function (c) { var t0 = Date.now(); var r = ec.apply(null, arguments); var d = Date.now() - t0; note('execCommand-' + c, d + 'ms'); if (d > 700) report('execCommand_' + c, d); return r; };
+    })();
+  </script>
+  <!-- Reparador de toques (iPhone): al cerrarse el teclado, Safari avisa que el dedo se levantó (touchend) pero NUNCA envía el pointerup de ese toque.
+       Flutter se queda creyendo que hay un dedo apoyado en la pantalla: deja de desplazar y no deja pegar ni enfocar campos hasta recargar.
+       Si ya no hay dedos en la pantalla y quedó un toque sin soltar, se le avisa a Flutter con un pointercancel. -->
+  <script>
+    (function () {
+      var downs = {}, touchesNow = 0, lastTouch = 0, healed = 0;
+      function heal(why) {
+        var now = Date.now();
+        Object.keys(downs).forEach(function (k) {
+          var d = downs[k]; if (now - d.t < 250) return;
+          delete downs[k];
+          try {
+            var ev = new PointerEvent('pointerup', { pointerId: +k, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, composed: true, clientX: d.x, clientY: d.y, button: 0, buttons: 0 });
+            (d.target && d.target.isConnected ? d.target : (document.querySelector('flutter-view') || document.body)).dispatchEvent(ev);
+          } catch (e) {}
+          healed++;
+          if (window.__dsvNote) window.__dsvNote('reparado', k + ' ' + why + ' ' + (now - d.t) + 'ms');
+          if (window.__dsvReport && healed <= 4) window.__dsvReport('reparado', now - d.t);
+        });
+      }
+      document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch') downs[e.pointerId] = { t: Date.now(), x: e.clientX, y: e.clientY, target: e.target }; }, true);
+      ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function (e) { delete downs[e.pointerId]; }, true); });
+      ['touchstart', 'touchend', 'touchcancel'].forEach(function (t) {
+        document.addEventListener(t, function (e) {
+          touchesNow = e.touches.length; lastTouch = Date.now();
+          if (t !== 'touchstart') setTimeout(function () { if (touchesNow === 0) heal(t); }, 120);
+        }, { capture: true, passive: true });
+      });
+      setInterval(function () { if (touchesNow === 0 && Object.keys(downs).length && Date.now() - lastTouch > 800) heal('reloj'); }, 700);
+    })();
+  </script>
+  <!-- Sin desplazamiento de la página (iPhone): con el teclado abierto, Safari empuja la página hacia arriba (45 a 97 px en las pruebas) para mostrar el campo.
+       Flutter ya acomoda el campo por su cuenta; ese empuje solo le descuadra el cálculo del teclado y deja la franja blanca. Se devuelve a 0 sin más ajustes. -->
+  <script>
+    (function () {
+      var vv = window.visualViewport, busy = false;
+      function reset() {
+        if (busy) return;
+        var de = document.documentElement;
+        if (window.scrollY === 0 && de.scrollTop === 0 && document.body.scrollTop === 0) return;
+        busy = true;
+        try { window.scrollTo(0, 0); de.scrollTop = 0; document.body.scrollTop = 0; } catch (e) {}
+        setTimeout(function () { busy = false; }, 40);
+      }
+      window.addEventListener('scroll', reset, { passive: true });
+      if (vv) vv.addEventListener('scroll', reset);
+      document.addEventListener('focusin', function () { [0, 60, 160, 350, 700].forEach(function (t) { setTimeout(reset, t); }); }, true);
+    })();
+  </script>
+  <!-- Última vez que la persona tocó, escribió o cambió de campo: los ajustes de pantalla de abajo solo actúan cuando lleva un rato sin hacerlo.
+       Antes actuaban en pleno uso (al cortar o pegar) y rompían la selección, el cursor y el teclado. -->
+  <script>
+    (function () {
+      window.__dsvAct = Date.now();
+      function mark() { window.__dsvAct = Date.now(); }
+      ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'keydown', 'input', 'focusin', 'focusout', 'selectionchange', 'paste', 'cut', 'copy'].forEach(function (t) {
+        document.addEventListener(t, mark, { capture: true, passive: true });
+      });
+      window.__dsvIdle = function (ms) { return Date.now() - window.__dsvAct > (ms || 1800); };
+    })();
+  </script>
+  <!-- Chrome/Safari del iPhone: al cerrarse el teclado dejan la pantalla con el tamaño del teclado (franja blanca abajo, botones cortados).
+       Solo se reacomoda cuando el teclado YA se cerró (o al volver de la cámara o del selector de archivos); mientras está abierto no se toca nada,
+       para que el campo no pierda el foco ni el teclado se esconda. -->
+  <script>
+    (function () {
+      if (/[?&]sin=(teclado|todo)/.test(location.search)) return; // apagado para diagnóstico
+      var vv = window.visualViewport;
+      function kbOpen() { return vv ? (window.innerHeight - vv.height) > 120 : false; }
+      function nudge() { try { window.scrollTo(0, 0); window.dispatchEvent(new Event('resize')); } catch (e) {} }
+      function typing() { var a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable); }
+      // solo cuando el teclado ya está cerrado, no hay campo activo y la persona lleva un rato sin tocar (no en pleno uso)
+      function later() { [1900, 2800, 4500].forEach(function (t) { setTimeout(function () { if (!kbOpen() && !typing() && window.__dsvIdle(1800)) nudge(); }, t); }); }
+      window.addEventListener('focus', later);
+      window.addEventListener('pageshow', later);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) later(); });
+      if (vv) {
+        var open = kbOpen();
+        vv.addEventListener('resize', function () {
+          var now = kbOpen();
+          if (open && !now) later();
+          open = now;
+        });
+      }
+    })();
+  </script>
+  <!-- Franja blanca en Chrome/Safari del iPhone: al volver de la cámara el navegador a veces deja el alto de la ventana en el que tenía con el teclado
+       (por ejemplo 454 px) aunque la pantalla real mide 763 px (documentElement.clientHeight sigue bien). La app dibuja con ese alto equivocado y
+       queda una franja blanca. Mientras NO haya un campo de texto activo, se le entrega a la app el alto real, y se le avisa del cambio. -->
+  <script>
+    (function () {
+      if (/[?&]sin=(teclado|todo)/.test(location.search)) return; // apagado para diagnóstico
+      var vv = window.visualViewport;
+      var T = window.__dsvTest = { fake: null, off: false }; // ganchos solo para pruebas
+      function editing() { var a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable); }
+      function real() { return document.documentElement.clientHeight; }
+      var dIH = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+      function rawIH() { return T.fake != null ? T.fake : (dIH && dIH.get ? dIH.get.call(window) : window.innerHeight); }
+      function stuck() { return !T.off && !editing() && window.__dsvIdle(1800) && (real() - rawIH()) > 80; }
+      try {
+        if (dIH && dIH.get && dIH.configurable) {
+          Object.defineProperty(window, 'innerHeight', { configurable: true, get: function () { return stuck() ? real() : rawIH(); } });
+        }
+        if (vv) {
+          var vd = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vv), 'height');
+          if (vd && vd.get) {
+            Object.defineProperty(vv, 'height', { configurable: true, get: function () { return stuck() ? real() : (T.fake != null ? T.fake : vd.get.call(vv)); } });
+          }
+        }
+      } catch (e) {}
+      function fire() { try { window.dispatchEvent(new Event('resize')); if (vv) vv.dispatchEvent(new Event('resize')); } catch (e) {} }
+      var last = stuck();
+      setInterval(function () { var s = stuck(); if (s !== last) { last = s; fire(); } }, 350);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(fire, 100); setTimeout(fire, 500); } });
+      window.addEventListener('pageshow', function () { setTimeout(fire, 100); });
+    })();
+  </script>
+  <!-- OCR gratuito (Tesseract) que corre en el navegador: lee monto, fecha y referencia de los comprobantes -->
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script>
+    window.readReceiptText = async function (url) {
+      if (!window.Tesseract) throw new Error('ocr-no-disponible');
+      // Las fotos del celular son enormes (12 MP+) y el lector se queda sin memoria o tarda minutos: se reducen antes de leerlas.
+      var src = url;
+      try {
+        var img = await new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = url; });
+        var w = img.naturalWidth, h = img.naturalHeight, big = Math.max(w, h), MAX = 1800;
+        var k = big > MAX ? MAX / big : (big < 1100 ? Math.min(2, 1100 / big) : 1); // las muy pequeñas se agrandan un poco
+        var c = document.createElement('canvas');
+        c.width = Math.round(w * k); c.height = Math.round(h * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        // Modo oscuro (Binance, bancos en negro): el lector casi no ve texto claro sobre fondo negro. Se pasa a grises y, si domina lo oscuro, se invierte.
+        var d = g.getImageData(0, 0, c.width, c.height), p = d.data, sum = 0, n = p.length / 4;
+        for (var q = 0; q < p.length; q += 4) { var l = 0.299 * p[q] + 0.587 * p[q + 1] + 0.114 * p[q + 2]; p[q] = p[q + 1] = p[q + 2] = l; sum += l; }
+        if (sum / n < 120) { for (var z = 0; z < p.length; z += 4) { p[z] = p[z + 1] = p[z + 2] = 255 - p[z]; } }
+        g.putImageData(d, 0, 0);
+        src = c;
+      } catch (e) { src = url; }
+      var r = await window.Tesseract.recognize(src, 'eng');
+      return (r && r.data && r.data.text) || '';
+    };
+  </script>
+  <!-- Face ID / huella del teléfono (WebAuthn): sirve para desbloquear la app en lugar del PIN -->
+  <script>
+    (function () {
+      function b64u(buf) { var s = ''; var b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+      function unb64u(str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; var s = atob(str); var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+      function rnd(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+      window.faceIdSupported = async function () {
+        try {
+          return !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+        } catch (e) { return false; }
+      };
+      // Crea la llave en este teléfono (pide Face ID) y devuelve su identificador, o '' si se canceló.
+      window.faceIdRegister = async function (name) {
+        try {
+          var cred = await navigator.credentials.create({ publicKey: {
+            challenge: rnd(32),
+            rp: { name: 'Diservenca', id: location.hostname },
+            user: { id: rnd(16), name: name || 'usuario', displayName: name || 'usuario' },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+            timeout: 60000
+          } });
+          return cred ? b64u(cred.rawId) : '';
+        } catch (e) { return ''; }
+      };
+      // Pide Face ID con la llave guardada; true si la persona se verificó.
+      window.faceIdAuthenticate = async function (id) {
+        try {
+          var a = await navigator.credentials.get({ publicKey: {
+            challenge: rnd(32),
+            allowCredentials: [{ type: 'public-key', id: unb64u(id) }],
+            userVerification: 'required',
+            timeout: 60000
+          } });
+          return !!a;
+        } catch (e) { return false; }
+      };
+    })();
+  </script>
+  <!-- Lector de PDF (pdf.js) en el navegador: saca las líneas de texto de un estado de cuenta para conciliar pagos -->
+  <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script>
+    window.extractPdfLines = async function (data) {
+      var lib = window.pdfjsLib;
+      if (!lib) throw new Error('pdf-no-disponible');
+      lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      var pdf = await lib.getDocument({ data: data }).promise;
+      var out = [];
+      for (var p = 1; p <= pdf.numPages; p++) {
+        var page = await pdf.getPage(p);
+        var content = await page.getTextContent();
+        var rows = [];
+        content.items.forEach(function (it) {
+          if (!it.str || !it.str.trim()) return;
+          // Texto rotado o inclinado (p. ej. la fecha/hora de impresión en el margen, de arriba a abajo) no es
+          // una fila de la tabla: si se incluye, por coincidencia de altura puede pegarse al final de una fila
+          // real y arruinar el monto. transform = [a, b, c, d, x, y]; horizontal normal tiene b = c = 0.
+          if (Math.abs(it.transform[1]) > 0.01 || Math.abs(it.transform[2]) > 0.01) return;
+          var y = it.transform[5], x = it.transform[4];
+          var row = rows.find(function (r) { return Math.abs(r.y - y) < 3; });
+          if (!row) { row = { y: y, cells: [] }; rows.push(row); }
+          row.cells.push({ x: x, s: it.str });
+        });
+        rows.sort(function (a, b) { return b.y - a.y; });
+        rows.forEach(function (r) {
+          r.cells.sort(function (a, b) { return a.x - b.x; });
+          out.push(r.cells.map(function (c) { return c.s; }).join(' '));
+        });
+      }
+      return out.join(String.fromCharCode(10));
+    };
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Vigilante de arranque: si la app tarda o no llega a abrir, la persona ve un aviso con "Reintentar" (en vez de una pantalla en blanco)
+    // y queda un registro en client_errors (area 'arranque') para saber qué pasó y a qué hora.
+    (function () {
+      var t0 = Date.now(), done = false;
+      function info() {
+        var c = navigator.connection || {};
+        return { online: navigator.onLine, net: c.effectiveType || '', down: c.downlink || '', ua: navigator.userAgent.slice(0, 120), sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller) };
+      }
+      function log(kind) {
+        try {
+          // sin sesión: la función del servidor acepta el registro aunque el token guardado ya haya vencido (justo el caso en que la app no abre)
+          var uid = null;
+          try {
+            var k = Object.keys(localStorage).filter(function (x) { return /^sb-.*-auth-token$/.test(x); })[0];
+            if (k) { var tok = JSON.parse(localStorage.getItem(k)).access_token; uid = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; }
+          } catch (e) {}
+          var key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1aXZtZmJleWNhenZ4d2Jpd3V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyNTAzODgsImV4cCI6MjEwNzgyNjM4OH0.-PNCXYHsvQ4onvdh0JjxSwvUklIsWKo-MK0O7edrKIE';
+          fetch('https://buivmfbeycazvxwbiwuy.supabase.co/rest/v1/rpc/log_boot_event', { method: 'POST', keepalive: true,
+            headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_user: uid, p_kind: kind, p_info: { ms: Date.now() - t0, i: info() } }) });
+        } catch (e) {}
+      }
+      function retry() {
+        // limpia lo guardado de versiones anteriores (servicio en segundo plano y cachés) y vuelve a cargar desde cero
+        var go = function () { location.reload(); };
+        try {
+          var jobs = [];
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          Promise.all(jobs).then(go, go);
+          setTimeout(go, 2500);
+        } catch (e) { go(); }
+      }
+      function warn(text, withButton) {
+        var el = document.getElementById('app-loading');
+        if (!el) return;
+        var m = el.querySelector('.msg');
+        if (m) { m.textContent = text; m.style.maxWidth = '280px'; m.style.textAlign = 'center'; m.style.lineHeight = '1.4'; }
+        if (withButton && !el.querySelector('.retry')) {
+          var b = document.createElement('button');
+          b.className = 'retry'; b.textContent = 'Reintentar';
+          b.style.cssText = 'margin-top:6px;padding:10px 22px;border:0;border-radius:10px;background:#F2600C;color:#fff;font-size:15px;font-weight:600';
+          b.onclick = retry;
+          el.appendChild(b);
+        }
+      }
+      // Para abrir sin internet: el servicio en segundo plano guarda los archivos de la app (ver sw-offline.js).
+      function registerOffline() {
+        try {
+          if (!('serviceWorker' in navigator)) return;
+          navigator.serviceWorker.register('sw-offline.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+            var urls = performance.getEntriesByType('resource').map(function (e) { return e.name; });
+            if (reg.active) reg.active.postMessage({ type: 'warm', urls: urls });
+          }).catch(function () {});
+        } catch (e) {}
+      }
+      window.addEventListener('flutter-first-frame', function () {
+        setTimeout(registerOffline, 3000);
+        done = true;
+        var el = document.getElementById('app-loading');
+        if (el) el.remove();
+        if (Date.now() - t0 > 8000) log('lento_abrio');
+      });
+      // si la app ya está dibujada pero el aviso de primer cuadro no llegó (versiones distintas del cargador), se quita el cargador como antes
+      function appDrawn() { var fv = document.querySelector('flutter-view'); return !!(fv && fv.getBoundingClientRect().height > 50); }
+      function clearIfDrawn() { if (done || !appDrawn()) return false; done = true; var el = document.getElementById('app-loading'); if (el) el.remove(); return true; }
+      setTimeout(function () { if (clearIfDrawn()) return; if (!done) { warn('La app está tardando en abrir. Revisa tu conexión a internet.', false); log('lento_15s'); } }, 15000);
+      setTimeout(function () { if (clearIfDrawn()) return; if (!done) { warn('No se pudo abrir la app. Toca Reintentar; si sigue igual, avisa al administrador.', true); log('no_abrio_30s'); } }, 30000);
+      setInterval(clearIfDrawn, 4000);
+    })();
+  </script>
+</body>
+</html>

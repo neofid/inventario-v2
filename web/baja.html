@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Correos comerciales</title>
+<style>
+  body { margin:0; font-family: Roboto, Arial, sans-serif; background:#FFF6EE; color:#2B2118; }
+  .wrap { max-width:460px; margin:60px auto; padding:0 16px; }
+  .card { background:#fff; border-radius:16px; padding:28px 22px; text-align:center; box-shadow:0 2px 10px rgba(120,60,10,.08); }
+  h1 { font-size:20px; margin:0 0 10px; }
+  p { color:#6b5d50; line-height:1.5; margin:0 0 18px; }
+  button { background:#E96B10; color:#fff; border:0; border-radius:10px; padding:12px 22px; font-size:15px; font-weight:700; cursor:pointer; }
+  button.alt { background:#fff; color:#C4560A; border:1.5px solid #E96B10; }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card" id="box"><p>Un momento…</p></div></div>
+<script>
+const URL_ = 'https://buivmfbeycazvxwbiwuy.supabase.co/rest/v1/rpc/';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1aXZtZmJleWNhenZ4d2Jpd3V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyNTAzODgsImV4cCI6MjEwNzgyNjM4OH0.-PNCXYHsvQ4onvdh0JjxSwvUklIsWKo-MK0O7edrKIE';
+const token = location.pathname.split('/').filter(Boolean).pop();
+const box = document.getElementById('box');
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function rpc(name) {
+  const r = await fetch(URL_ + name, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: token }) });
+  return r.ok ? r.json() : null;
+}
+async function out() {
+  const d = await rpc('unsubscribe_by_token');
+  if (!d) { box.innerHTML = '<h1>Enlace no válido</h1><p>Revisa que el enlace esté completo.</p>'; return; }
+  box.innerHTML = '<h1>Listo, no recibirás más correos comerciales</h1><p>' + esc(d.company) + ' ya no te enviará catálogos ni ofertas a este correo. Los avisos de tus pedidos y pagos no cambian.</p><button class="alt" id="back">Me equivoqué, quiero seguir recibiéndolos</button>';
+  document.getElementById('back').onclick = async () => {
+    const r = await rpc('resubscribe_by_token');
+    box.innerHTML = r ? '<h1>Perfecto, seguirás recibiéndolos</h1><p>Gracias por quedarte con nosotros.</p>' : '<h1>No se pudo completar</h1>';
+  };
+}
+out();
+</script>
+</body>
+</html>

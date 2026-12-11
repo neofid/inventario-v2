@@ -1,0 +1,28 @@
+{
+  "motivo": "Pedido #13 (venta #13, purchase_id 1793039081035) se facturo el 26/10/2026 pero nunca creo su cuenta por cobrar (mismo bug de insertCuentaPorCobrar fallando en silencio que el pedido #61). Edwin confirmo que es la MISMA compra que ya esta registrada como venta importada #12717 (cuentas_por_cobrar.id 624, purchase_id IMPORT-00012717, $40, pendiente, issue_date 2026-10-22) para la misma clienta (LEONARDA DELGADO DE CHACON, client_id 298) -- quedo duplicada entre el sistema viejo (importado) y este pedido nuevo.",
+  "pedido_antes": {
+    "id": 13,
+    "user_id": "0c701c3e-4441-49b9-b127-1358e9cf8435",
+    "client_name": "LEONARDA DELGADO DE CHACON",
+    "client_rif": "V-10.145.273-1",
+    "client_id": 298,
+    "status": "entregado",
+    "total": 40,
+    "payment_type": "contado",
+    "invoiced_at": "2026-10-26T18:24:42.206761+00:00",
+    "sale_number": 13,
+    "sale_purchase_id": "1793039081035",
+    "pay_claim_status": null
+  },
+  "cuentas_por_cobrar_antes": "no existia ninguna fila con purchase_id = 1793039081035",
+  "factura_real_del_mismo_cobro": {
+    "id": 624,
+    "purchase_id": "IMPORT-00012717",
+    "sale_number": 12717,
+    "total_amount": 40,
+    "paid_amount": 0,
+    "status": "pendiente",
+    "issue_date": "2026-10-22T00:00:00+00:00"
+  },
+  "accion_tomada": "Se creo la cuenta por cobrar del pedido #13 en $0 (pagado), solo para que deje de salir como anomalia en Cobranza, SIN cobrarle dos veces a la clienta. La deuda real de $40 sigue viva y sin cobrar en la venta #12717 (id 624), que no se toco."
+}

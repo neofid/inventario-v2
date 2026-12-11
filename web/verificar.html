@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Verificar pagos Zelle</title>
+<style>
+  :root { --brand:#F2600C; --brand-dark:#B34A00; --peach:#FFE9DA; --line:#FFD2A8; --ok:#16A34A; --bad:#DC2626; --muted:#6B6B66; --ink:#262626; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Roboto, Arial, sans-serif; background:#fff; color:var(--ink); }
+  .wrap { max-width:1500px; margin:0 auto; padding:16px 16px 120px; }
+  .head { display:flex; align-items:center; gap:12px; padding-bottom:12px; border-bottom:2.5px solid var(--brand); margin-bottom:14px; }
+  .head img { height:34px; }
+  .head h1 { font-size:17px; margin:0; }
+  .head small { color:var(--muted); display:block; font-size:12px; }
+  .box { border:1.5px solid var(--line); border-radius:16px; padding:18px; text-align:center; }
+  .box p { color:var(--muted); font-size:14px; line-height:1.5; margin:6px 0 14px; }
+  input.pin { font-size:28px; letter-spacing:10px; text-align:center; width:210px; padding:10px; border:2px solid var(--line); border-radius:12px; outline:none; }
+  input.pin:focus { border-color:var(--brand); }
+  button { font:inherit; cursor:pointer; }
+  .btn { background:var(--brand); color:#fff; border:0; border-radius:12px; padding:13px 22px; font-weight:700; font-size:15px; }
+  .btn:disabled { background:#E5C9B3; cursor:not-allowed; }
+  .err { color:var(--bad); font-weight:600; min-height:20px; margin-top:10px; font-size:14px; }
+  .tabs { display:flex; gap:8px; margin:6px 0 12px; flex-wrap:wrap; }
+  .tab { border:1.5px solid var(--line); background:#fff; border-radius:20px; padding:7px 14px; font-weight:600; color:var(--brand-dark); }
+  .tab.on { background:var(--peach); border-color:var(--brand); }
+  .prog { display:flex; justify-content:space-between; font-size:13px; font-weight:700; color:var(--brand-dark); margin-bottom:6px; }
+  .bar { height:7px; background:var(--peach); border-radius:5px; overflow:hidden; margin-bottom:14px; }
+  .bar i { display:block; height:100%; background:var(--brand); transition:width .2s; }
+  .grid { display:grid; grid-template-columns:1fr; gap:12px; align-items:start; }
+  @media (min-width:700px) { .grid { grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1000px) { .grid { grid-template-columns:repeat(3,1fr); } }
+  @media (min-width:1500px) { .grid { grid-template-columns:repeat(4,1fr); } }
+  .grid .card { margin-bottom:0; }
+  .card { border:1.5px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; background:#fff; }
+  .card.ok { border-color:var(--ok); background:#F3FBF5; }
+  .card.bad { border-color:var(--bad); background:#FEF4F4; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .amt { font-size:24px; font-weight:800; color:var(--brand); }
+  .date { color:var(--muted); font-size:13px; text-align:right; }
+  .row { font-size:14px; margin:3px 0; }
+  .row b { font-weight:700; }
+  .ref { font-size:18px; font-weight:800; letter-spacing:.5px; word-break:break-all; background:#FAFAF8; border:1.5px dashed var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; }
+  .ref.none { color:var(--bad); font-size:14px; font-weight:600; letter-spacing:0; }
+  .shots { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .shots img { width:auto; max-width:100%; height:auto; max-height:220px; object-fit:contain; background:#F4F4F2; border-radius:10px; border:1.5px solid var(--line); cursor:zoom-in; }
+  .acts { display:flex; gap:8px; margin-top:10px; }
+  .acts button { flex:1; padding:12px 8px; border-radius:12px; font-weight:700; font-size:14.5px; border:2px solid; background:#fff; }
+  .v { border-color:var(--ok); color:var(--ok); } .v.on { background:var(--ok); color:#fff; }
+  .n { border-color:var(--bad); color:var(--bad); } .n.on { background:var(--bad); color:#fff; }
+  .card.locked { opacity:.85; }
+  .sent { margin-top:10px; padding:10px; text-align:center; font-weight:700; font-size:14px; color:var(--muted); background:#F4F4F2; border-radius:12px; }
+  .foot { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:2px solid var(--line); padding:12px 16px; }
+  .foot .in { max-width:1500px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  .foot .in div { flex:1; font-size:13px; color:var(--muted); }
+  .foot .btn { white-space:nowrap; }
+  .totals .tline { display:flex; gap:8px; align-items:baseline; font-weight:800; font-size:16px; color:var(--ok); }
+  .totals .tdet { display:flex; gap:12px; font-size:12px; color:var(--muted); margin-top:2px; }
+  .totals .tdet b.v { color:var(--ok); } .totals .tdet b.n { color:var(--bad); }
+  .totals-foot .tline span:first-child, .totals-foot .tdet span { font-weight:600; }
+  .done { text-align:center; padding:40px 10px; }
+  .done .big { font-size:46px; }
+  .swal-bg { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:20px; z-index:100; animation:swfade .15s; }
+  .swal { background:#fff; border-radius:20px; padding:26px 22px 20px; width:100%; max-width:380px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.3); animation:swpop .22s cubic-bezier(.2,1.4,.4,1); }
+  .swal .ic { width:74px; height:74px; border-radius:50%; margin:0 auto 14px; display:flex; align-items:center; justify-content:center; font-size:40px; font-weight:700; border:4px solid; }
+  .swal .ic.q { color:var(--brand); border-color:var(--line); background:var(--peach); }
+  .swal .ic.e { color:var(--bad); border-color:#FBCACA; background:#FEF4F4; }
+  .swal .ic.s { color:var(--ok); border-color:#BFE8CC; background:#F3FBF5; }
+  .swal h3 { margin:0 0 8px; font-size:20px; }
+  .swal p { margin:0 0 18px; color:var(--muted); font-size:14.5px; line-height:1.5; }
+  .swal .bt { display:flex; gap:10px; }
+  .swal .bt button { flex:1; padding:13px 10px; border-radius:12px; font-weight:700; font-size:15px; border:2px solid var(--brand); }
+  .swal .ok { background:var(--brand); color:#fff; }
+  .swal .no { background:#fff; color:var(--brand-dark); }
+  @keyframes swfade { from { opacity:0 } to { opacity:1 } }
+  @keyframes swpop { from { transform:scale(.8); opacity:0 } to { transform:scale(1); opacity:1 } }
+  .viewer { position:fixed; inset:0; background:#000; display:none; flex-direction:column; z-index:50; }
+  .viewer.on { display:flex; }
+  .viewer .bar2 { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; color:#fff; }
+  .viewer .bar2 button { background:#fff; border:0; border-radius:10px; padding:8px 14px; font-weight:700; }
+  .viewer .stage { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:6px; -webkit-overflow-scrolling:touch; }
+  .viewer img { max-width:100%; height:auto; touch-action:pinch-zoom; }
+  .viewer img.big { max-width:none; width:200%; }
+  .btn2 { background:#fff; color:var(--brand-dark); border:2px solid var(--brand); border-radius:12px; padding:11px 16px; font-weight:700; font-size:14px; }
+  .printArea { display:none; }
+  .ptot td, .ptot th { padding:5px 8px; font-size:13px; text-align:right; border-bottom:1px solid #ddd; }
+  .ptot th:first-child, .ptot td:first-child { text-align:left; }
+  @media print {
+    body > *:not(.printArea) { display:none !important; }
+    .swal-bg, .viewer { display:none !important; }
+    .printArea { display:block !important; }
+    .printArea table { width:100%; border-collapse:collapse; margin-top:10px; }
+    .printArea th, .printArea td { padding:5px 7px; font-size:11px; border-bottom:1px solid #ccc; text-align:left; }
+    .printArea th { background:#f4f4f2; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><img src="/logo.png" alt="Diservenca" onerror="this.style.display='none'"><div><h1>Verificación de pagos Zelle</h1><small id="co">&nbsp;</small></div></div>
+  <div id="app"></div>
+</div>
+<div class="printArea" id="printArea"></div>
+<div class="viewer" id="viewer"><div class="bar2"><span id="vcount"></span><span><button id="vzoom">Ampliar</button> <button id="vclose">Cerrar</button></span></div><div class="stage"><img id="vimg" alt="Comprobante"></div></div>
+<script>
+const SUPABASE_URL = 'https://buivmfbeycazvxwbiwuy.supabase.co';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1aXZtZmJleWNhenZ4d2Jpd3V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyNTAzODgsImV4cCI6MjEwNzgyNjM4OH0.-PNCXYHsvQ4onvdh0JjxSwvUklIsWKo-MK0O7edrKIE';
+const token = location.pathname.split('/').filter(Boolean).pop();
+const app = document.getElementById('app');
+let pin = '', data = null, tab = 0;
+
+// cuadro de diálogo con el estilo de la app (reemplaza al confirm/alert del navegador). Devuelve true si se toca el botón principal.
+function swal({ icon = 'q', title = '', text = '', ok = 'Aceptar', cancel = null }) {
+  return new Promise(resolve => {
+    const bg = document.createElement('div'); bg.className = 'swal-bg';
+    const sym = { q: '?', e: '!', s: '✓' }[icon];
+    bg.innerHTML = '<div class="swal" role="dialog" aria-modal="true"><div class="ic ' + icon + '">' + sym + '</div><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><div class="bt">' +
+      (cancel ? '<button class="no" id="swno">' + esc(cancel) + '</button>' : '') + '<button class="ok" id="swok">' + esc(ok) + '</button></div></div>';
+    const close = v => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
+    const key = e => { if (e.key === 'Escape') close(false); };
+    document.addEventListener('keydown', key);
+    document.body.appendChild(bg);
+    bg.querySelector('#swok').onclick = () => close(true);
+    const no = bg.querySelector('#swno'); if (no) no.onclick = () => close(false);
+    bg.querySelector('#swok').focus();
+  });
+}
+
+async function rpc(fn, body) {
+  const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + ANON }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('Sin conexión con el servidor');
+  return r.json();
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n, c) => (c === 'USD' ? '$' : '') + Number(n).toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (c && c !== 'USD' ? ' ' + c : '');
+const fdate = d => { const p = String(d).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d; };
+
+function showPin(msg) {
+  app.innerHTML = '<div class="box"><b style="font-size:17px">Escribe el código</b><p>Es el código de 6 números que te dio nuestro personal. El código vale 72 horas, igual que el enlace.</p><input class="pin" id="pin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="······"><div class="err" id="err">' + esc(msg || '') + '</div><button class="btn" id="go">Entrar</button></div>';
+  const inp = document.getElementById('pin'), err = document.getElementById('err'), btn = document.getElementById('go');
+  let busy = false;
+  // se verifica solo al completar los 6 números (el botón sigue disponible por si se prefiere tocarlo)
+  const go = async () => {
+    if (busy) return;
+    if (inp.value.length < 6) { err.textContent = 'El código tiene 6 números'; return; }
+    busy = true; btn.disabled = true; btn.textContent = 'Verificando…'; err.style.color = '#6B6B66'; err.textContent = '';
+    pin = inp.value;
+    await load();           // si el código es correcto, cambia de pantalla; si no, vuelve a mostrar este formulario con el error
+  };
+  inp.oninput = () => {
+    inp.value = inp.value.replace(/\D/g, '').slice(0, 6);
+    err.textContent = '';
+    if (inp.value.length === 6) go();
+  };
+  btn.onclick = go;
+  inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  inp.focus();
+}
+
+async function load() {
+  try {
+    const r = await rpc('zelle_link_open', { p_token: token, p_pin: pin });
+    if (r.error) { pin = ''; sessionStorage.removeItem('zp_' + token); showPin(r.error); return; }
+    sessionStorage.setItem('zp_' + token, pin);
+    data = r;
+    document.getElementById('co').textContent = r.company || '';
+    render();
+  } catch (e) { app.innerHTML = '<div class="box"><p>' + esc(e.message) + '. Revisa tu internet e inténtalo de nuevo.</p><button class="btn" onclick="load()">Reintentar</button></div>'; }
+}
+
+function accounts() { return [...new Set(data.items.map(i => i.account))]; }
+
+// control propio: arma una tabla imprimible (Pendiente/Confirmado/Rechazado/Total + detalle) y abre el diálogo de imprimir
+// del navegador (de ahí se puede guardar como PDF). Útil para tener un comprobante de lo que se marcó.
+function printSummary() {
+  const byCur = {};
+  data.items.forEach(i => {
+    const c = i.currency || 'USD';
+    byCur[c] = byCur[c] || { pend: 0, ver: 0, no: 0 };
+    const d = i.decision === 'verificado' ? 'ver' : (i.decision === 'no_encontrado' ? 'no' : 'pend');
+    byCur[c][d] += Number(i.amount);
+  });
+  const row = (label, key) => Object.keys(byCur).map(c => '<tr><td>' + label + (Object.keys(byCur).length > 1 ? ' (' + esc(c) + ')' : '') + '</td><td>' + money(byCur[c][key], c) + '</td></tr>').join('');
+  const rowTotal = Object.keys(byCur).map(c => '<tr style="font-weight:700;border-top:2px solid #333"><td>Total' + (Object.keys(byCur).length > 1 ? ' (' + esc(c) + ')' : '') + '</td><td>' + money(byCur[c].pend + byCur[c].ver + byCur[c].no, c) + '</td></tr>').join('');
+  const items = data.items.map(i => '<tr><td>' + esc(i.account) + '</td><td>' + esc(fdate(i.date)) + '</td><td>' + esc(i.sender || '') + '</td><td>' + esc(i.reference || '') + '</td><td>' + money(i.amount, i.currency) +
+    '</td><td>' + (i.decision === 'verificado' ? 'Verificado' : i.decision === 'no_encontrado' ? 'No encontrado' : 'Sin marcar') + '</td></tr>').join('');
+  document.getElementById('printArea').innerHTML =
+    '<h2 style="margin:0 0 4px">Verificación de pagos Zelle</h2>' +
+    '<p style="margin:0 0 14px;color:#555;font-size:13px">' + esc(data.company || '') + ' · Impreso el ' + new Date().toLocaleString('es', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + '</p>' +
+    '<table class="ptot"><tr><th>Resumen</th><th>Monto</th></tr>' + row('Pendiente', 'pend') + row('Confirmado', 'ver') + row('Rechazado', 'no') + rowTotal + '</table>' +
+    '<table><thead><tr><th>Cuenta</th><th>Fecha</th><th>Remitente</th><th>Referencia</th><th>Monto</th><th>Estado</th></tr></thead><tbody>' + items + '</tbody></table>';
+  window.print();
+}
+
+function render() {
+  if (data.submitted_at) {
+    app.innerHTML = '<div class="done"><div class="big">✅</div><h2>¡Confirmación enviada!</h2><p style="color:var(--muted)">Nuestro personal ya recibió tus respuestas. Puedes cerrar esta página.</p><button class="btn2" onclick="printSummary()" style="margin-top:14px">Imprimir / descargar mi control</button></div>';
+    return;
+  }
+  const accs = accounts();
+  if (tab >= accs.length) tab = 0;
+  const total = data.items.length, done = data.items.filter(i => i.decision).length, sentN = data.items.filter(i => i.sent).length, ready = data.items.filter(i => i.decision && !i.sent).length;
+  let h = newCount ? '<div class="box" style="margin-bottom:12px;padding:10px;background:var(--peach)"><b>' + (newCount === 1 ? 'Llegó 1 pago nuevo' : 'Llegaron ' + newCount + ' pagos nuevos') + '</b> — ya aparece en la lista.</div>' : '';
+  h += '<div class="prog"><span>' + done + ' de ' + total + ' pagos marcados' + (sentN ? ' · ' + sentN + ' ya enviados' : '') + '</span><span><button onclick="printSummary()" style="border:0;background:none;color:var(--brand-dark);font-weight:700;text-decoration:underline;padding:0 10px 0 0">Imprimir</button><button onclick="newCount=0;refresh()" style="border:0;background:none;color:var(--brand-dark);font-weight:700;text-decoration:underline;padding:0 10px 0 0">Actualizar</button>Vence el ' + new Date(data.expires_at).toLocaleString('es', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + '</span></div><div class="bar"><i style="width:' + (total ? done * 100 / total : 0) + '%"></i></div>';
+  if (accs.length > 1) h += '<div class="tabs">' + accs.map((a, k) => '<button class="tab ' + (k === tab ? 'on' : '') + '" onclick="tab=' + k + ';render()">' + esc(a) + ' (' + data.items.filter(i => i.account === a).length + ')</button>').join('') + '</div>';
+  else h += '<div class="tabs"><span class="tab on">' + esc(accs[0] || 'Zelle') + '</span></div>';
+  const shownItems = data.items.filter(i => i.account === accs[tab]);
+  h += '<div class="grid">' + shownItems.map(card).join('') + '</div>';
+  h += '<div class="foot"><div class="in"><div>' + totalsBox(shownItems) + '</div><button class="btn" id="send" ' + (ready === 0 ? 'disabled' : '') + '>' + (ready && done < total ? 'Enviar ' + ready + ' marcado' + (ready === 1 ? '' : 's') : 'Enviar confirmación') + '</button></div></div>';
+  app.innerHTML = h;
+  const s = document.getElementById('send'); if (s) s.onclick = submit;
+}
+
+// Monto total de lo que se ve en esta pestaña (verde); si hay algún "no encontrado", se resta del total
+// y se detalla aparte cuánto es de verificados y cuánto de no encontrados.
+function totalsBox(items) {
+  const byCur = {};
+  items.forEach(i => {
+    const c = i.currency || 'USD';
+    byCur[c] = byCur[c] || { total: 0, ver: 0, no: 0 };
+    byCur[c].total += Number(i.amount);
+    if (i.decision === 'verificado') byCur[c].ver += Number(i.amount);
+    if (i.decision === 'no_encontrado') byCur[c].no += Number(i.amount);
+  });
+  const hasNo = Object.values(byCur).some(v => v.no > 0);
+  const lines = Object.keys(byCur).map(c => {
+    const v = byCur[c], net = v.total - v.no;
+    return '<div class="tline"><span>Monto total' + (Object.keys(byCur).length > 1 ? ' (' + esc(c) + ')' : '') + '</span><span>' + money(net, c) + '</span></div>' +
+      (hasNo ? '<div class="tdet"><span>Verificados: <b class="v">' + money(v.ver, c) + '</b></span><span>No encontrados: <b class="n">-' + money(v.no, c) + '</b></span></div>' : '');
+  }).join('');
+  return '<div class="totals totals-foot">' + lines + '</div>';
+}
+
+function card(i) {
+  const shots = (i.photos || []).map((u, k) => '<img src="' + esc(u) + '" alt="Comprobante" onclick="view(' + i.pago_id + ',' + k + ')">').join('');
+  const acts = i.sent
+    ? '<div class="sent">' + (i.decision === 'verificado' ? '✓ Verificado' : '✗ No encontrado') + ' · ya enviado</div>'
+    : '<div class="acts"><button class="v ' + (i.decision === 'verificado' ? 'on' : '') + '" onclick="mark(' + i.pago_id + ',\'verificado\')">✓ Verificado</button><button class="n ' + (i.decision === 'no_encontrado' ? 'on' : '') + '" onclick="mark(' + i.pago_id + ',\'no_encontrado\')">✗ No encontrado</button></div>';
+  return '<div class="card ' + (i.decision === 'verificado' ? 'ok' : i.decision === 'no_encontrado' ? 'bad' : '') + (i.sent ? ' locked' : '') + '">' +
+    '<div class="top"><div class="amt">' + money(i.amount, i.currency) + '</div><div class="date">' + fdate(i.date) + '</div></div>' +
+    '<div class="row">Envía: <b>' + esc(i.sender || '—') + '</b></div>' +
+    (i.reference ? '<div class="ref">' + esc(i.reference) + '</div>' : '<div class="ref none">Sin referencia en el comprobante</div>') +
+    (shots ? '<div class="shots">' + shots + '</div>' : '') +
+    acts + '</div>';
+}
+
+async function mark(id, d) {
+  const it = data.items.find(x => x.pago_id === id);
+  if (it.sent) return;
+  const next = it.decision === d ? null : d; // tocar otra vez la misma opción la quita
+  const prev = it.decision; it.decision = next; render();
+  try {
+    const r = await rpc('zelle_link_mark', { p_token: token, p_pin: pin, p_pago_id: id, p_decision: next });
+    if (r.error) throw new Error(r.error);
+  } catch (e) { it.decision = prev; render(); swal({ icon: 'e', title: 'No se pudo guardar', text: e.message + '. Revisa tu internet e inténtalo de nuevo.' }); }
+}
+
+async function submit() {
+  const fresh = data.items.filter(i => i.decision && !i.sent);
+  const n = fresh.filter(i => i.decision === 'verificado').length, m = fresh.length - n, left = data.items.filter(i => !i.decision).length;
+  if (!await swal({ icon: 'q', title: left ? '¿Enviar los ' + fresh.length + ' marcados?' : '¿Enviar la confirmación?', text: n + ' verificados y ' + m + ' no encontrados. Lo que envíes ya no se podrá cambiar.' + (left ? ' Los ' + left + ' sin marcar se quedan en este enlace para enviarlos después.' : ''), ok: 'Sí, enviar', cancel: 'Revisar otra vez' })) return;
+  const b = document.getElementById('send'); b.disabled = true; b.textContent = 'Enviando…';
+  try {
+    const r = await rpc('zelle_link_submit', { p_token: token, p_pin: pin });
+    if (r.error) throw new Error(r.error);
+    if (r.pendientes > 0) {
+      const r2 = await rpc('zelle_link_open', { p_token: token, p_pin: pin });
+      if (!r2.error) data = r2;
+      render();
+      swal({ icon: 's', title: 'Enviado', text: r.enviados + (r.enviados === 1 ? ' pago enviado' : ' pagos enviados') + '. Te quedan ' + r.pendientes + ' por marcar en este mismo enlace.' });
+    } else { data.submitted_at = new Date().toISOString(); render(); }
+  } catch (e) { await swal({ icon: 'e', title: 'No se pudo enviar', text: e.message }); render(); }
+}
+
+// visor de comprobantes: pantalla completa, con opción de ampliar
+let vlist = [], vi = 0;
+function view(id, k) { vlist = data.items.find(x => x.pago_id === id).photos; vi = k; showV(); }
+function showV() {
+  const v = document.getElementById('viewer'), im = document.getElementById('vimg');
+  im.className = ''; im.src = vlist[vi]; document.getElementById('vcount').style.color = '#fff';
+  document.getElementById('vcount').textContent = vlist.length > 1 ? 'Comprobante ' + (vi + 1) + ' de ' + vlist.length : 'Comprobante';
+  v.classList.add('on');
+}
+document.getElementById('vclose').onclick = () => document.getElementById('viewer').classList.remove('on');
+document.getElementById('vzoom').onclick = () => document.getElementById('vimg').classList.toggle('big');
+document.getElementById('vimg').onclick = () => { if (vlist.length > 1) { vi = (vi + 1) % vlist.length; showV(); } };
+
+// el enlace se mantiene al día: si llegan pagos Zelle nuevos mientras la página está abierta, aparecen solos (cada 20 s y al volver a la pestaña)
+let refreshing = false, newCount = 0;
+async function refresh() {
+  if (refreshing || !pin || !data || data.submitted_at) return;
+  refreshing = true;
+  try {
+    const r = await rpc('zelle_link_open', { p_token: token, p_pin: pin });
+    if (r.error || r.submitted_at) { if (r.submitted_at) { data = r; render(); } return; }
+    const known = new Set(data.items.map(i => i.pago_id));
+    const fresh = r.items.filter(i => !known.has(i.pago_id)).length;
+    const gone = data.items.filter(i => !r.items.some(x => x.pago_id === i.pago_id)).length;
+    if (fresh || gone) { newCount = fresh; data = r; render(); }
+  } catch (e) { /* sin conexión: se intenta en el próximo ciclo */ }
+  finally { refreshing = false; }
+}
+setInterval(refresh, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.addEventListener('focus', refresh);
+
+const saved = sessionStorage.getItem('zp_' + token);
+if (saved) { pin = saved; load(); } else showPin();
+</script>
+</body>
+</html>

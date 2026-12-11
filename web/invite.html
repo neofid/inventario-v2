@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Crea tu usuario</title>
+<style>
+  body { margin:0; font-family: Roboto, Arial, sans-serif; background:#FFF6EE; color:#2B2118; }
+  .wrap { max-width:440px; margin:50px auto; padding:0 16px; }
+  .card { background:#fff; border-radius:16px; padding:28px 22px; box-shadow:0 2px 10px rgba(120,60,10,.08); }
+  .logo { text-align:center; margin-bottom:14px; }
+  .logo img { width:220px; max-width:100%; height:auto; }
+  h1 { font-size:20px; margin:0 0 8px; text-align:center; }
+  p { color:#6b5d50; line-height:1.5; margin:0 0 16px; text-align:center; }
+  label { display:block; font-size:13px; font-weight:700; margin:12px 0 4px; }
+  input { width:100%; box-sizing:border-box; padding:12px; font-size:15px; border:1.5px solid #E5D5C5; border-radius:10px; }
+  input[readonly] { background:#F6EFE8; color:#6b5d50; }
+  button { width:100%; margin-top:18px; background:#E96B10; color:#fff; border:0; border-radius:10px; padding:13px; font-size:15px; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .err { color:#B3261E; font-size:13px; margin-top:10px; text-align:center; min-height:16px; }
+  a.btn { display:block; text-align:center; margin-top:18px; background:#E96B10; color:#fff; text-decoration:none; border-radius:10px; padding:13px; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <div class="logo"><img src="/logo-mail-white.png" alt=""></div>
+  <div id="box"><p>Un momento…</p></div>
+</div></div>
+<script>
+const BASE = 'https://buivmfbeycazvxwbiwuy.supabase.co/rest/v1/rpc/';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1aXZtZmJleWNhenZ4d2Jpd3V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyNTAzODgsImV4cCI6MjEwNzgyNjM4OH0.-PNCXYHsvQ4onvdh0JjxSwvUklIsWKo-MK0O7edrKIE';
+const token = location.pathname.split('/').filter(Boolean).pop();
+const box = document.getElementById('box');
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function rpc(name, body) {
+  const r = await fetch(BASE + name, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || 'Error');
+  return j;
+}
+function msg(t, s) { box.innerHTML = '<h1>' + t + '</h1><p>' + s + '</p>'; }
+(async () => {
+  try {
+    const info = await rpc('get_staff_invite', { p_token: token });
+    if (info.status === 'used') return msg('Este enlace ya se usó', 'Tu usuario ya fue creado. Entra con tu correo y tu contraseña.<br><a class="btn" href="/">Ir al sistema</a>');
+    if (info.status === 'expired') return msg('El enlace venció', 'Pide a administración que te envíe uno nuevo.');
+    if (info.status !== 'ok') return msg('Enlace no válido', 'Revisa que hayas abierto el enlace completo del correo.');
+    const first = String(info.display_name || '').split(' ')[0];
+    box.innerHTML = '<h1>Hola ' + esc(first) + '</h1><p>Elige tu contraseña para crear tu usuario.</p>' +
+      '<label>Tu usuario (correo)</label><input value="' + esc(info.email) + '" readonly>' +
+      '<label>Contraseña (mínimo 8 caracteres)</label><input id="p1" type="password" autocomplete="new-password">' +
+      '<label>Repite la contraseña</label><input id="p2" type="password" autocomplete="new-password">' +
+      '<div class="err" id="err"></div><button id="go">Crear mi usuario</button>';
+    const err = document.getElementById('err'), go = document.getElementById('go');
+    const submit = async () => {
+      const a = document.getElementById('p1').value, b = document.getElementById('p2').value;
+      if (a.length < 8) { err.textContent = 'La contraseña debe tener al menos 8 caracteres.'; return; }
+      if (a !== b) { err.textContent = 'Las contraseñas no coinciden.'; return; }
+      go.disabled = true; err.textContent = '';
+      try {
+        await rpc('accept_staff_invite', { p_token: token, p_password: a });
+        msg('¡Listo!', 'Tu usuario fue creado. Ya puedes entrar con tu correo y la contraseña que elegiste.<br><a class="btn" href="/">Entrar al sistema</a>');
+      } catch (e) { err.textContent = e.message; go.disabled = false; }
+    };
+    go.addEventListener('click', submit);
+    document.getElementById('p2').addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  } catch (e) { msg('No se pudo abrir el enlace', 'Intenta de nuevo en unos minutos.'); }
+})();
+</script>
+</body>
+</html>

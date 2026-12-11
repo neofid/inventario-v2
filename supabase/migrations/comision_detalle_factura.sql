@@ -1,0 +1,113 @@
+-- Detalle por factura cobrada: ahora cada cobro trae el total de la factura y el saldo pendiente,
+-- y se agrega un RPC para ver todos los abonos hechos a esa factura (no solo el cobro de este mes).
+CREATE OR REPLACE FUNCTION public.comision_calcular_aliado(p_user uuid, p_seller integer, p_periodo date, p_cuotas jsonb DEFAULT '{}'::jsonb, p_montos jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+  v_ini date := date_trunc('month', p_periodo)::date;
+  v_fin date := (date_trunc('month', p_periodo) + interval '1 month' - interval '1 day')::date;
+  g record; s record; v_pct numeric; v_dsin int; v_dcargo int; v_fdesde date; v_name text;
+  v_cobros jsonb; v_devs jsonb; v_nuevos jsonb; v_exist jsonb; v_cruce jsonb := '[]'::jsonb;
+  v_cobrado numeric := 0; v_gen numeric := 0; v_ret numeric := 0; v_pagable numeric := 0; v_n int := 0;
+  v_leg_n int := 0; v_leg_m numeric := 0; v_dev_n int := 0; v_dev_m numeric := 0;
+  v_rest numeric; v_aplic numeric := 0; x record; v_cuota numeric; v_ap numeric; v_cu int;
+BEGIN
+  SELECT * INTO g FROM comision_reglas WHERE user_id = p_user AND seller_id IS NULL AND vigente_desde <= v_fin ORDER BY vigente_desde DESC, id DESC LIMIT 1;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Configura primero las reglas de comisión (porcentaje y plazos)'; END IF;
+  SELECT * INTO s FROM comision_reglas WHERE user_id = p_user AND seller_id = p_seller AND vigente_desde <= v_fin ORDER BY vigente_desde DESC, id DESC LIMIT 1;
+  v_pct := COALESCE(s.porcentaje, g.porcentaje); v_dsin := g.dias_sin_comision; v_dcargo := g.dias_cargo; v_fdesde := g.cargos_facturas_desde;
+  SELECT name INTO v_name FROM sellers WHERE id = p_seller;
+
+  -- cobros del mes (kind 'pago'; las devoluciones aplicadas como crédito no son cobros)
+  CREATE TEMP TABLE IF NOT EXISTS _cob (abono_id bigint, cuenta_id bigint, sale_number int, client_name text, issue date, entrega date, origen text, cd int, vence date,
+                                         amount numeric, fecha date, legacy boolean, mora int, estado text, comision numeric, devuelto numeric, total numeric, saldo numeric) ON COMMIT DROP;
+  TRUNCATE _cob;
+  INSERT INTO _cob
+  SELECT a.id, e.cuenta_id, e.sale_number, e.client_name, e.issue, e.entrega, e.origen, e.cd, e.entrega + e.cd, a.amount,
+         COALESCE(a.real_date, (a.payment_date AT TIME ZONE 'America/Caracas')::date),
+         (a.real_date IS NULL AND COALESCE(a.notes, '') ILIKE '%otro sistema%'),
+         0, '', 0, COALESCE((SELECT sum(d.total_amount) FROM devoluciones d WHERE d.user_id = p_user AND d.sale_number = e.sale_number), 0),
+         e.total, round(e.total - e.pagado, 2)
+    FROM cpc_abonos a JOIN comision_entregas(p_user, p_seller) e ON e.cuenta_id = a.cuenta_id
+   WHERE a.kind = 'pago' AND COALESCE(a.real_date, (a.payment_date AT TIME ZONE 'America/Caracas')::date) BETWEEN v_ini AND v_fin;
+  SELECT count(*), COALESCE(sum(amount), 0) INTO v_leg_n, v_leg_m FROM _cob WHERE legacy;
+  DELETE FROM _cob WHERE legacy;
+  UPDATE _cob SET mora = GREATEST(0, fecha - vence) WHERE true;
+  UPDATE _cob SET estado = CASE WHEN v_dsin IS NOT NULL AND mora > v_dsin THEN 'retenida' ELSE 'paga' END, comision = round(amount * v_pct / 100, 2) WHERE true;
+  SELECT count(*), COALESCE(sum(amount), 0), COALESCE(sum(comision), 0), COALESCE(sum(comision) FILTER (WHERE estado = 'retenida'), 0), COALESCE(sum(comision) FILTER (WHERE estado = 'paga'), 0)
+    INTO v_n, v_cobrado, v_gen, v_ret, v_pagable FROM _cob;
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('abono_id', abono_id, 'cuenta_id', cuenta_id, 'factura', sale_number, 'cliente', client_name, 'emision', issue, 'entrega', entrega,
+         'origen', origen, 'credito', cd, 'vence', vence, 'fecha_cobro', fecha, 'cobrado', amount, 'mora', mora, 'estado', estado, 'comision', comision, 'devuelto', devuelto,
+         'total_factura', total, 'saldo_factura', saldo) ORDER BY fecha, abono_id), '[]'::jsonb)
+    INTO v_cobros FROM _cob;
+
+  -- devoluciones del mes de facturas de este aliado
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('numero', d.devolucion_number, 'factura', d.sale_number, 'cliente', d.client_name, 'monto', d.total_amount,
+         'fecha', (d.created_at AT TIME ZONE 'America/Caracas')::date) ORDER BY d.created_at), '[]'::jsonb), count(*), COALESCE(sum(d.total_amount), 0)
+    INTO v_devs, v_dev_n, v_dev_m
+    FROM devoluciones d JOIN cuentas_por_cobrar c ON c.user_id = d.user_id AND c.sale_number = d.sale_number AND c.seller_id = p_seller
+   WHERE d.user_id = p_user AND (d.created_at AT TIME ZONE 'America/Caracas')::date BETWEEN v_ini AND v_fin;
+
+  -- facturas que pasan a cargo del aliado: con saldo, de crédito, con mora mayor al segundo plazo al cierre del mes y sin cargo previo
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('cuenta_id', e.cuenta_id, 'factura', e.sale_number, 'cliente', e.client_name, 'emision', e.issue, 'entrega', e.entrega, 'origen', e.origen,
+         'credito', e.cd, 'vence', e.entrega + e.cd, 'mora', v_fin - (e.entrega + e.cd), 'total', e.total, 'saldo', round(e.total - e.pagado, 2),
+         'cuota', CASE WHEN (p_montos ->> e.cuenta_id::text) IS NOT NULL THEN LEAST(round(e.total - e.pagado, 2), GREATEST((p_montos ->> e.cuenta_id::text)::numeric, 0.01))
+                       ELSE round((e.total - e.pagado) / GREATEST(COALESCE((p_cuotas ->> e.cuenta_id::text)::int, 1), 1), 2) END,
+         'cuotas', CASE WHEN (p_montos ->> e.cuenta_id::text) IS NOT NULL THEN ceil((e.total - e.pagado) / GREATEST((p_montos ->> e.cuenta_id::text)::numeric, 0.01))::int
+                        ELSE GREATEST(COALESCE((p_cuotas ->> e.cuenta_id::text)::int, 1), 1) END) ORDER BY e.entrega), '[]'::jsonb)
+    INTO v_nuevos
+    FROM comision_entregas(p_user, p_seller) e
+   WHERE v_dcargo IS NOT NULL AND e.payment_type <> 'contado' AND e.status <> 'pagado' AND e.total - e.pagado > 0.5
+     AND (v_fin - (e.entrega + e.cd)) > v_dcargo AND (v_fdesde IS NULL OR e.issue >= v_fdesde)
+     AND NOT EXISTS (SELECT 1 FROM comision_cargos cg WHERE cg.cuenta_id = e.cuenta_id AND cg.estado <> 'cancelado');
+
+  -- cargos ya existentes con saldo (de meses anteriores) que descuentan su cuota este mes
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('cargo_id', cg.id, 'cuenta_id', cg.cuenta_id, 'factura', cg.sale_number, 'cliente', cg.client_name, 'monto', cg.monto, 'saldo', cg.saldo,
+         'cuotas', cg.cuotas, 'cuota_mensual', cg.cuota_mensual, 'cuota_mes', LEAST(COALESCE((p_montos ->> ('c' || cg.id::text))::numeric, cg.cuota_mensual), cg.saldo), 'desde', cg.periodo_origen) ORDER BY cg.created_at), '[]'::jsonb)
+    INTO v_exist
+    FROM comision_cargos cg
+   WHERE cg.user_id = p_user AND cg.seller_id = p_seller AND cg.estado = 'activo' AND cg.saldo > 0.004 AND cg.periodo_origen < v_ini
+     AND NOT EXISTS (SELECT 1 FROM comision_cargo_movs m WHERE m.cargo_id = cg.id AND m.periodo = v_ini);
+
+  -- cruce de cuentas: la cuota de cada cargo se descuenta de la comisión a pagar (hasta donde alcance; lo que no alcanza sigue en el saldo)
+  v_rest := v_pagable;
+  FOR x IN SELECT 'existente'::text AS tipo, (e ->> 'cargo_id')::bigint AS id, (e ->> 'cuenta_id')::bigint AS cuenta_id, (e ->> 'factura')::int AS factura,
+                  LEAST((e ->> 'cuota_mes')::numeric, (e ->> 'saldo')::numeric) AS cuota
+             FROM jsonb_array_elements(v_exist) e
+           UNION ALL
+           SELECT 'nuevo', NULL, (n ->> 'cuenta_id')::bigint, (n ->> 'factura')::int, (n ->> 'cuota')::numeric
+             FROM jsonb_array_elements(v_nuevos) n LOOP
+    v_ap := LEAST(x.cuota, GREATEST(v_rest, 0));
+    v_rest := v_rest - v_ap; v_aplic := v_aplic + v_ap;
+    v_cruce := v_cruce || jsonb_build_object('tipo', x.tipo, 'cargo_id', x.id, 'cuenta_id', x.cuenta_id, 'factura', x.factura, 'cuota', x.cuota, 'descontado', v_ap, 'pendiente', x.cuota - v_ap);
+  END LOOP;
+
+  RETURN jsonb_build_object(
+    'periodo', v_ini, 'seller_id', p_seller, 'seller_name', v_name,
+    'regla', jsonb_build_object('porcentaje', v_pct, 'dias_sin_comision', v_dsin, 'dias_cargo', v_dcargo, 'cargos_facturas_desde', v_fdesde, 'vigente_desde', g.vigente_desde, 'por_aliado', s.id IS NOT NULL),
+    'resumen', jsonb_build_object('cobros', v_n, 'cobrado', v_cobrado, 'comision_generada', v_gen, 'retenida', v_ret, 'comision_a_pagar', v_pagable, 'cruce', v_aplic, 'neto', v_pagable - v_aplic,
+               'sin_fecha_real_n', v_leg_n, 'sin_fecha_real_monto', v_leg_m, 'devoluciones_n', v_dev_n, 'devoluciones_monto', v_dev_m,
+               'cargos_nuevos_n', jsonb_array_length(v_nuevos), 'cargos_nuevos_monto', COALESCE((SELECT sum((n ->> 'saldo')::numeric) FROM jsonb_array_elements(v_nuevos) n), 0),
+               'cargos_existentes_n', jsonb_array_length(v_exist)),
+    'cobros', v_cobros, 'devoluciones', v_devs, 'cargos_nuevos', v_nuevos, 'cargos_existentes', v_exist, 'cruce', v_cruce);
+END $function$;
+
+-- Todos los abonos de una factura (no solo los del mes), para ver cómo se fue pagando.
+CREATE OR REPLACE FUNCTION public.get_comision_factura_abonos(p_cuenta_id bigint)
+ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
+AS $function$
+DECLARE v_owner uuid := comision_owner(); v_ok boolean; v_abonos jsonb;
+BEGIN
+  SELECT EXISTS (SELECT 1 FROM cuentas_por_cobrar c WHERE c.id = p_cuenta_id AND c.user_id = v_owner) INTO v_ok;
+  IF NOT v_ok THEN RAISE EXCEPTION 'No autorizado'; END IF;
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('abono_id', a.id, 'monto', a.amount,
+         'fecha', COALESCE(a.real_date, (a.payment_date AT TIME ZONE 'America/Caracas')::date), 'notas', a.notes)
+         ORDER BY COALESCE(a.real_date, (a.payment_date AT TIME ZONE 'America/Caracas')::date), a.id), '[]'::jsonb)
+    INTO v_abonos
+    FROM cpc_abonos a
+   WHERE a.cuenta_id = p_cuenta_id AND a.kind = 'pago';
+  RETURN v_abonos;
+END $function$;
+GRANT EXECUTE ON FUNCTION public.get_comision_factura_abonos(bigint) TO authenticated;

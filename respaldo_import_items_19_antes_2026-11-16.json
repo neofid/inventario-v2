@@ -1,0 +1,87 @@
+[
+  {
+    "id": 112,
+    "quantity": 4740.0,
+    "unit_cost_antes": 2.1935483870968
+  },
+  {
+    "id": 113,
+    "quantity": 1860.0,
+    "unit_cost_antes": 2.1935483870968
+  },
+  {
+    "id": 114,
+    "quantity": 600.0,
+    "unit_cost_antes": 2.8612903225806
+  },
+  {
+    "id": 115,
+    "quantity": 600.0,
+    "unit_cost_antes": 2.8612903225806
+  },
+  {
+    "id": 116,
+    "quantity": 1200.0,
+    "unit_cost_antes": 2.8612903225806
+  },
+  {
+    "id": 117,
+    "quantity": 1200.0,
+    "unit_cost_antes": 2.8612903225806
+  },
+  {
+    "id": 118,
+    "quantity": 840.0,
+    "unit_cost_antes": 2.8612903225806
+  },
+  {
+    "id": 119,
+    "quantity": 70.0,
+    "unit_cost_antes": 38.3870967741935
+  },
+  {
+    "id": 120,
+    "quantity": 100.0,
+    "unit_cost_antes": 38.3870967741935
+  },
+  {
+    "id": 121,
+    "quantity": 700.0,
+    "unit_cost_antes": 39.3548387096774
+  },
+  {
+    "id": 122,
+    "quantity": 150.0,
+    "unit_cost_antes": 39.3548387096774
+  },
+  {
+    "id": 123,
+    "quantity": 100.0,
+    "unit_cost_antes": 41.2903225806452
+  },
+  {
+    "id": 124,
+    "quantity": 100.0,
+    "unit_cost_antes": 41.2903225806452
+  },
+  {
+    "id": 125,
+    "quantity": 2400.0,
+    "unit_cost_antes": 1.258064516129
+  },
+  {
+    "id": 126,
+    "quantity": 200.0,
+    "unit_cost_antes": 6.0645161290323
+  },
+  {
+    "id": 127,
+    "quantity": 50.0,
+    "unit_cost_antes": 38.0645161290323
+  },
+  {
+    "id": 128,
+    "quantity": 130.0,
+    "unit_cost_antes": 18.5806451612903
+  }
+]

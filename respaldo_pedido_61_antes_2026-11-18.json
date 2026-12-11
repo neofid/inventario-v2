@@ -1,0 +1,22 @@
+{
+  "motivo": "Pedido #61 se facturo y entrego (contado) pero nunca se creo su cuenta por cobrar (insertCuentaPorCobrar fallo en silencio). Edwin confirmo que ya fue cobrado en efectivo por la vendedora al entregar, y pidio marcarlo como pagado directamente.",
+  "pedido_antes": {
+    "id": 61,
+    "user_id": "0c701c3e-4441-49b9-b127-1358e9cf8435",
+    "client_name": "JOSE DEL CARMEN SANTANDER GUERRERO",
+    "client_rif": "V-13.708.015-6",
+    "client_id": 2022,
+    "status": "entregado",
+    "total": 302.597,
+    "payment_type": "contado",
+    "invoiced_at": "2026-10-29T17:30:39.894124+00:00",
+    "sale_number": 61,
+    "sale_purchase_id": "1793295038127",
+    "pay_claim_status": "pendiente",
+    "pay_claim_method": "Efectivo",
+    "pay_claim_by": "10a45c17-7cbe-4386-be7b-bac54a4ca8e6",
+    "pay_claim_at": "2026-10-28T20:11:37.829206+00:00"
+  },
+  "cuentas_por_cobrar_antes": "no existia ninguna fila con purchase_id = 1793295038127 ni sale_number = 61",
+  "accion_tomada": "Se creo la fila en cuentas_por_cobrar (contado, paid_amount = total_amount, status = 'pagado'), se inserto el abono en cpc_abonos con fecha 2026-10-28 (fecha del pay_claim_at: cuando la vendedora reporto haberlo cobrado en efectivo), y se aprobo el pay_claim pendiente del pedido para que coincida con el estado real (ya cobrado). SQL ejecutado por Edwin en Supabase."
+}

@@ -1,0 +1,31 @@
+{
+  "motivo": "Asignar weight_kg a los productos listados en articulos_sin_peso_diservenca.xlsx (todos con weight_kg null). Dos SKUs (SPRAYNBT, SPRAYNMT) tambien tenian name/presentation distintos entre la base y lo que Edwin dejo en el Excel; se actualizan esos dos campos para que coincidan con el Excel.",
+  "productos_antes": [
+    {"id": 94, "sku": "AN LIG 350", "name": "LIGA DE FRENO DOT 4 MARCA AN 350ML 1X24", "presentation": "CAJA X24", "weight_kg": null},
+    {"id": 106, "sku": "AN-33358", "name": "FORD CARGO MODELO F700 Y F800 MOTORES", "presentation": "X1", "weight_kg": null},
+    {"id": 147, "sku": "GRA-16", "name": "GRASA DE CALCIO COLOR AZUL MARCA NANOLUB 16 KG", "presentation": "X1", "weight_kg": null},
+    {"id": 174, "sku": "RS-15W40 4L", "name": "ACEITE SEMI SINTETICO 15W40 SN/CF 4L MARCA RASCH CAJA X4", "presentation": "X1", "weight_kg": null},
+    {"id": 148, "sku": "GRA-2.8", "name": "GRASA DE CALCIO COLOR AZUL MARCA NANOLUB 2.8 GR", "presentation": "X1", "weight_kg": null},
+    {"id": 150, "sku": "GRAS-7", "name": "BALDE GRASA 7 KG MARCA NANOLUB", "presentation": "X1", "weight_kg": null},
+    {"id": 182, "sku": "SPRAY MANZ", "name": "SILICONA SPRAY AROMA MANZANA MARCA THOR CAJA 1X12", "presentation": "CAJA X12", "weight_kg": null},
+    {"id": 55, "sku": "SPRAY 5X1", "name": "SPRAY LUBRICANTE MULTIUSOS 5 EN 1 MARCA MERCURY 450 ML", "presentation": "CAJA X12", "weight_kg": null},
+    {"id": 181, "sku": "SPRAY GRIS", "name": "PINTURA SPRAY COLOR GRIS MAQUINA MARCA THOR", "presentation": "X1", "weight_kg": null},
+    {"id": 58, "sku": "SPRAY AT", "name": "PINTURA SPRAY NEGRO ALTA TEMPERATURA MARCA MERCURY", "presentation": "CAJA X12", "weight_kg": null},
+    {"id": 183, "sku": "SPRAY N", "name": "PINTURA SPRAY NEGRO MATE MARCA THOR 400 ML", "presentation": "X1", "weight_kg": null},
+    {"id": 59, "sku": "SPRAYATP", "name": "PINTURA SPRAY COLOR PLATA ALTA TEMPERATURA MARCA MERCURY", "presentation": "CAJA X12", "weight_kg": null},
+    {"id": 186, "sku": "SPRAYBBT", "name": "PINTURA SPRAY COLOR BLANCO BRILLANTE MARCA", "presentation": "X1", "weight_kg": null},
+    {"id": 187, "sku": "SPRAYGMT", "name": "PINTURA SPRAY COLOR GRIS MAQUINA MARCA", "presentation": "X1", "weight_kg": null},
+    {"id": 189, "sku": "SPRAYNBT", "name": "SPRAY NEGRO BRILLANTE MARCA TITANIUM 400 ML CAJA X12", "presentation": "CAJA X12", "weight_kg": null},
+    {"id": 190, "sku": "SPRAYNMT", "name": "SPRAY NEGRO MATE MARCA TITANIUM 400 ML CAJA X12", "presentation": "CAJA X12", "weight_kg": null},
+    {"id": 206, "sku": "NP-VAL85", "name": "VALVULINA 85W140 GL5 MINERAL MARCA NANOLUB PIMPINA 20 LT", "presentation": "X1", "weight_kg": null},
+    {"id": 143, "sku": "CAN 208", "name": "CANECA 208 LT METALICA VACIA", "presentation": "X1", "weight_kg": null},
+    {"id": 203, "sku": "TR208-15", "name": "ACEITE 15W40 CF-2/SL DUAL MARCA RASCH TAMBOR", "presentation": "X1", "weight_kg": null},
+    {"id": 95, "sku": "AN-083", "name": "TOYOTA HILUX 2,7/ FORTUNER/ 4RUNNE/ PRADO/ FJ", "presentation": "X1", "weight_kg": null},
+    {"id": 171, "sku": "RS-10W40", "name": "ACEITE 10W40 SN SEMI SINTETICO MARCA RASCH CAJA X12", "presentation": "X1", "weight_kg": null},
+    {"id": 53, "sku": "SPRAY ATP", "name": "PINTURA SPRAY PLATA ALTA TEMPERATURA MARCA MERCURY", "presentation": "CAJA X12", "weight_kg": null},
+    {"id": 180, "sku": "SPRAY FRE", "name": "SILICONA SPRAY AROMA FRESA MARCA THOR 400 ML", "presentation": "X1", "weight_kg": null},
+    {"id": 195, "sku": "TITANIUM", "name": "LUBRICANTE MULTIUSOS MARCA TITANIUM CAJA 1x12", "presentation": "CAJA X12", "weight_kg": null},
+    {"id": 202, "sku": "NT208-50", "name": "ACEITE SAE 50 MARCA NANOLUB TAMBOR 208 LITROS", "presentation": "X1", "weight_kg": null}
+  ],
+  "excel_fuente": "C:/Users/edwin/Desktop/articulos_sin_peso_diservenca.xlsx hoja 'Sin peso'"
+}
